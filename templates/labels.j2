@@ -1,0 +1,61 @@
+{#
+SPDX-FileCopyrightText: 2023 Slavi Pantaleev
+SPDX-FileCopyrightText: 2025, 2026 Suguru Hirahara
+
+SPDX-License-Identifier: AGPL-3.0-or-later
+#}
+
+{% if fider_container_labels_traefik_enabled %}
+traefik.enable=true
+
+{% if fider_container_labels_traefik_docker_network %}
+traefik.docker.network={{ fider_container_labels_traefik_docker_network }}
+{% endif %}
+
+{% set middlewares = [] %}
+
+{% if fider_container_labels_traefik_path_prefix != '/' %}
+traefik.http.middlewares.{{ fider_identifier }}-slashless-redirect.redirectregex.regex=^({{ fider_container_labels_traefik_path_prefix | quote }})$
+traefik.http.middlewares.{{ fider_identifier }}-slashless-redirect.redirectregex.replacement=${1}/
+{% set middlewares = middlewares + [fider_identifier + '-slashless-redirect'] %}
+{% endif %}
+
+{% if fider_container_labels_traefik_path_prefix != '/' %}
+traefik.http.middlewares.{{ fider_identifier }}-strip-prefix.stripprefix.prefixes={{ fider_container_labels_traefik_path_prefix }}
+{% set middlewares = middlewares + [fider_identifier + '-strip-prefix'] %}
+{% endif %}
+
+{% if fider_container_labels_traefik_additional_request_headers.keys() | length > 0 %}
+{% for name, value in fider_container_labels_traefik_additional_request_headers.items() %}
+traefik.http.middlewares.{{ fider_identifier }}-add-request-headers.headers.customrequestheaders.{{ name }}={{ value }}
+{% endfor %}
+{% set middlewares = middlewares + [fider_identifier + '-add-request-headers'] %}
+{% endif %}
+
+{% if fider_container_labels_traefik_additional_response_headers.keys() | length > 0 %}
+{% for name, value in fider_container_labels_traefik_additional_response_headers.items() %}
+traefik.http.middlewares.{{ fider_identifier }}-add-response-headers.headers.customresponseheaders.{{ name }}={{ value }}
+{% endfor %}
+{% set middlewares = middlewares + [fider_identifier + '-add-response-headers'] %}
+{% endif %}
+
+traefik.http.routers.{{ fider_identifier }}.rule={{ fider_container_labels_traefik_rule }}
+{% if fider_container_labels_traefik_priority | int > 0 %}
+traefik.http.routers.{{ fider_identifier }}.priority={{ fider_container_labels_traefik_priority }}
+{% endif %}
+traefik.http.routers.{{ fider_identifier }}.service={{ fider_identifier }}
+{% if middlewares | length > 0 %}
+traefik.http.routers.{{ fider_identifier }}.middlewares={{ middlewares | join(',') }}
+{% endif %}
+traefik.http.routers.{{ fider_identifier }}.entrypoints={{ fider_container_labels_traefik_entrypoints }}
+traefik.http.routers.{{ fider_identifier }}.tls={{ fider_container_labels_traefik_tls | to_json }}
+{% if fider_container_labels_traefik_tls %}
+traefik.http.routers.{{ fider_identifier }}.tls.certResolver={{ fider_container_labels_traefik_tls_certResolver }}
+{% endif %}
+
+traefik.http.services.{{ fider_identifier }}.loadbalancer.server.port={{ fider_container_http_port }}
+{% endif %}
+
+{% for arg in fider_container_labels_additional_labels %}
+{{ arg }}
+{% endfor %}
